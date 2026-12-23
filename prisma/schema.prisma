@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String               @id @default(cuid())
+  name         String
+  email        String               @unique
+  phone        String               @default("")
+  passwordHash String
+  role         String               @default("CUSTOMER") // CUSTOMER | ADMIN
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  addresses    Address[]
+  reviews      Review[]
+  wishlist     WishlistItem[]
+  orders       Order[]
+  resetTokens  PasswordResetToken[]
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label      String   @default("Home")
+  fullName   String
+  phone      String   @default("")
+  line1      String
+  city       String
+  state      String   @default("")
+  postalCode String   @default("")
+  country    String   @default("India")
+  createdAt  DateTime @default(now())
+}
+
+model Category {
+  id           String  @id
+  name         String  @unique
+  slug         String  @unique
+  displayOrder Int     @default(0)
+  isActive     Boolean @default(true)
+}
+
+model Product {
+  id                  String   @id @default(cuid())
+  name                String
+  category            String
+  subcategory         String   @default("")
+  basePrice           Int
+  discount            Int      @default(0)
+  discountType        String   @default("percent")
+  imagesJson          String   @default("[]")
+  colorsJson          String   @default("[]")
+  sizesJson           String   @default("[]")
+  stockMapJson        String   @default("[]")
+  recentPurchaseCount Int      @default(0)
+  badge               String?
+  isActive            Boolean  @default(true)
+  createdAtMs         Float    @default(0)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model Order {
+  id             String      @id @default(cuid())
+  orderNumber    String      @unique
+  userId         String?
+  user           User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customerName   String
+  customerEmail  String
+  customerPhone  String
+  addressLine       String
+  city              String
+  state             String      @default("")
+  country           String      @default("India")
+  paymentMethod     String      @default("razorpay")
+  paymentStatus     String      @default("PENDING") // PENDING | PAID
+  orderStatus       String      @default("PLACED") // PLACED | CONFIRMED | PACKED | SHIPPED | DELIVERED | CANCELLED
+  trackingNumber    String      @default("")
+  razorpayOrderId   String      @default("")
+  razorpayPaymentId String      @default("")
+  subtotal          Int
+  shippingFee    Int
+  total          Int
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  items          OrderItem[]
+}
+
+model OrderItem {
+  id          String @id @default(cuid())
+  orderId     String
+  order       Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String
+  productName String
+  image       String @default("")
+  size        String
+  color       String
+  unitPrice   Int
+  quantity    Int
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  initial   String
+  author    String
+  quote     String
+  rating    Int      @default(5)
+  createdAt DateTime @default(now())
+}
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+}
