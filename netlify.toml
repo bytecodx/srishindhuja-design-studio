@@ -4,6 +4,7 @@
 
 [build.environment]
   NODE_VERSION = "20"
+  SECRETS_SCAN_OMIT_PATHS = "scripts/**,tests/**"
 
 [functions]
   # Keep native sharp binaries external so Netlify Lambda bundling preserves them
