@@ -47,7 +47,7 @@ export function HoverZoom({
   return (
     <div className={className}>
       <motion.div
-        className="h-full w-full"
+        className="relative h-full w-full"
         whileHover={prefersReduced ? undefined : { scale: 1.04 }}
         transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       >

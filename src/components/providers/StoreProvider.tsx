@@ -240,6 +240,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       })
       .catch(() => {});
 
+    // Prune stale cart items whose productId is no longer active in the catalog
+    if (getSnapshot().cart.length > 0) {
+      fetch("/api/products")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (
+            !active ||
+            !data ||
+            !Array.isArray(data.products) ||
+            data.products.length === 0
+          ) {
+            return;
+          }
+          const activeIds = new Set(
+            (data.products as StoreProduct[]).map((p) => p.id)
+          );
+          writeState((prev) => {
+            const filtered = prev.cart.filter((item) =>
+              activeIds.has(item.productId)
+            );
+            if (filtered.length === prev.cart.length) return prev;
+            return { ...prev, cart: filtered };
+          });
+        })
+        .catch(() => {});
+    }
+
     return () => {
       active = false;
     };

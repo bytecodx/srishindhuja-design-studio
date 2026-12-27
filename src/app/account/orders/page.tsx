@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Package, Search, Truck } from "lucide-react";
+import Script from "next/script";
+import { CreditCard, Package, Search, Truck } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { FadeIn } from "@/components/motion/MotionPrimitives";
@@ -47,6 +48,8 @@ export default function OrdersPage() {
   const [lookupOrder, setLookupOrder] = useState("");
   const [lookupEmail, setLookupEmail] = useState("");
   const [lookupSearched, setLookupSearched] = useState(false);
+  const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
+  const [payMessage, setPayMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -84,8 +87,81 @@ export default function OrdersPage() {
     }
   }
 
+  async function handlePayOrder(order: OrderRow) {
+    setPayMessage("");
+    setPayingOrderId(order.id);
+    try {
+      const rzpRes = await fetch("/api/payments/razorpay/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: order.id }),
+      });
+      const rzpData = await rzpRes.json();
+      if (!rzpRes.ok) {
+        setPayMessage(rzpData.error || "Unable to start Razorpay payment.");
+        return;
+      }
+      const RazorpayCtor = (
+        window as unknown as {
+          Razorpay?: new (opts: Record<string, unknown>) => { open: () => void };
+        }
+      ).Razorpay;
+      if (!rzpData.configured || !RazorpayCtor) {
+        setPayMessage(
+          "Razorpay API keys are not pasted yet in .env (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET)."
+        );
+        return;
+      }
+      const rzp = new RazorpayCtor({
+        key: rzpData.keyId,
+        amount: rzpData.amount,
+        currency: rzpData.currency,
+        name: "Srishindhuja Design Studio",
+        description: `Order ${order.orderNumber}`,
+        order_id: rzpData.razorpayOrderId,
+        prefill: {
+          name: order.customerName,
+          email: order.customerEmail,
+        },
+        theme: { color: "#5A6B4D" },
+        handler: async (response: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          const verifyRes = await fetch("/api/payments/razorpay/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              orderId: order.id,
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            }),
+          });
+          const verifyData = await verifyRes.json();
+          if (verifyRes.ok && verifyData.ok) {
+            setOrders((prev) =>
+              prev.map((o) => (o.id === order.id ? verifyData.order : o))
+            );
+            setPayMessage(`Payment confirmed for ${order.orderNumber}!`);
+          } else {
+            setPayMessage(verifyData.error || "Payment verification failed.");
+          }
+        },
+      });
+      rzp.open();
+    } finally {
+      setPayingOrderId(null);
+    }
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--text)]">
+      <Script
+        src="https://checkout.razorpay.com/v1/checkout.js"
+        strategy="afterInteractive"
+      />
       <Header />
 
       <main className="flex-1 mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 sm:py-14 lg:px-10 space-y-8">
@@ -188,15 +264,37 @@ export default function OrdersPage() {
                         • {order.paymentMethod.toUpperCase()} ({order.paymentStatus})
                       </p>
                     </div>
-                    <div className="text-right">
+                    <div className="text-right space-y-1.5">
                       <p className="text-base font-medium">
                         {formatINR(order.total)}
                       </p>
                       <span className="inline-block bg-[var(--olive)] px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--white)]">
                         {order.orderStatus}
                       </span>
+                      {order.paymentStatus === "PENDING" &&
+                        order.orderStatus !== "CANCELLED" && (
+                          <div>
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={payingOrderId === order.id}
+                              onClick={() => handlePayOrder(order)}
+                              className="gap-1.5"
+                            >
+                              <CreditCard className="h-3.5 w-3.5" />
+                              {payingOrderId === order.id
+                                ? "Opening..."
+                                : "Pay with Razorpay"}
+                            </Button>
+                          </div>
+                        )}
                     </div>
                   </div>
+                  {payMessage && (
+                    <p className="border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--olive)]">
+                      {payMessage}
+                    </p>
+                  )}
 
                   {/* Tracking Progress */}
                   {order.orderStatus !== "CANCELLED" && (

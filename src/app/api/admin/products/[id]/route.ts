@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
@@ -124,6 +125,8 @@ export async function PATCH(
     },
   });
 
+  revalidateTag("catalog", { expire: 0 });
+
   return NextResponse.json({
     product: { ...serializeProduct(updated), isActive: updated.isActive },
   });
@@ -146,5 +149,6 @@ export async function DELETE(
   }
 
   await prisma.product.delete({ where: { id } });
+  revalidateTag("catalog", { expire: 0 });
   return NextResponse.json({ ok: true });
 }

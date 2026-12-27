@@ -20,7 +20,7 @@ export function BrandIntro() {
           </p>
           <div className="pt-1">
             <Link
-              href="/about"
+              href="/my-story"
               className="text-xs font-medium uppercase tracking-[0.16em] text-[var(--olive)] underline-offset-4 hover:underline"
             >
               READ OUR STORY

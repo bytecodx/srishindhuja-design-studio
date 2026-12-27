@@ -130,3 +130,103 @@ export async function sendCustomerInvoiceEmail(
     return { sent: false, reason: "Email network error" };
   }
 }
+
+export async function sendRegistrationOtpEmail(params: {
+  email: string;
+  name: string;
+  otp: string;
+}): Promise<{ sent: boolean; reason?: string }> {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from =
+    process.env.EMAIL_FROM?.trim() ||
+    "Srishindhuja Design Studio <orders@srishindhujadesignstudio.com>";
+
+  if (!apiKey) {
+    return { sent: false, reason: "RESEND_API_KEY not configured" };
+  }
+
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [params.email],
+        subject: `${params.otp} is your Srishindhuja Design Studio verification code`,
+        html: `
+          <div style="font-family:Inter,Helvetica,Arial,sans-serif;background:#EBF7D6;padding:28px 16px;color:#252820;">
+            <div style="max-width:480px;margin:0 auto;background:#FFFFFF;border:1px solid #DCE5D0;padding:28px;">
+              <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#5A6B4D;">Srishindhuja Design Studio</p>
+              <h1 style="margin:8px 0 12px;font-family:Georgia,serif;font-weight:400;font-size:24px;">Verify Your Account</h1>
+              <p style="font-size:14px;line-height:1.6;">Hello ${escapeHtml(params.name)}, use the 6-digit code below to complete your registration. It expires in 10 minutes.</p>
+              <div style="margin:20px 0;padding:16px;background:#EBF7D6;border:1px solid #DCE5D0;text-align:center;font-size:28px;font-weight:600;letter-spacing:6px;color:#5A6B4D;">
+                ${escapeHtml(params.otp)}
+              </div>
+              <p style="font-size:12px;color:#777D70;">If you did not request this code, you can ignore this email.</p>
+            </div>
+          </div>
+        `,
+      }),
+    });
+
+    if (!res.ok) {
+      return { sent: false, reason: `Resend HTTP ${res.status}` };
+    }
+    return { sent: true };
+  } catch {
+    return { sent: false, reason: "Email network error" };
+  }
+}
+
+export async function sendPasswordResetEmail(params: {
+  email: string;
+  name: string;
+  code: string;
+}): Promise<{ sent: boolean; reason?: string }> {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from =
+    process.env.EMAIL_FROM?.trim() ||
+    "Srishindhuja Design Studio <orders@srishindhujadesignstudio.com>";
+
+  if (!apiKey) {
+    return { sent: false, reason: "RESEND_API_KEY not configured" };
+  }
+
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [params.email],
+        subject: "Password Reset Code — Srishindhuja Design Studio",
+        html: `
+          <div style="font-family:Inter,Helvetica,Arial,sans-serif;background:#EBF7D6;padding:28px 16px;color:#252820;">
+            <div style="max-width:480px;margin:0 auto;background:#FFFFFF;border:1px solid #DCE5D0;padding:28px;">
+              <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#5A6B4D;">Srishindhuja Design Studio</p>
+              <h1 style="margin:8px 0 12px;font-family:Georgia,serif;font-weight:400;font-size:24px;">Reset Your Password</h1>
+              <p style="font-size:14px;line-height:1.6;">Hello ${escapeHtml(params.name)}, use the reset code below to set a new password. It expires in 15 minutes.</p>
+              <div style="margin:20px 0;padding:16px;background:#EBF7D6;border:1px solid #DCE5D0;text-align:center;font-size:24px;font-weight:600;letter-spacing:4px;color:#5A6B4D;">
+                ${escapeHtml(params.code)}
+              </div>
+              <p style="font-size:12px;color:#777D70;">If you did not request a password reset, you can safely ignore this email.</p>
+            </div>
+          </div>
+        `,
+      }),
+    });
+
+    if (!res.ok) {
+      return { sent: false, reason: `Resend HTTP ${res.status}` };
+    }
+    return { sent: true };
+  } catch {
+    return { sent: false, reason: "Email network error" };
+  }
+}

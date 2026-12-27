@@ -31,7 +31,13 @@ async function main() {
     });
   }
 
-  // 2. Seed Products
+  // 2. Remove old products and seed segregated S-im-clt collection products
+  await prisma.product.deleteMany({
+    where: {
+      id: { notIn: STORE_PRODUCTS.map((p) => p.id) },
+    },
+  });
+
   for (const prod of STORE_PRODUCTS) {
     await prisma.product.upsert({
       where: { id: prod.id },
@@ -100,11 +106,15 @@ async function main() {
     });
   }
 
-  // 4. Seed Admin User
-  const adminEmail = (
-    process.env.ADMIN_EMAIL || "admin@srishindhujadesignstudio.com"
-  ).toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD || "Admin@Studio2026";
+  // 4. Seed Admin User (credentials must come from environment variables)
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD?.trim();
+
+  if (!adminEmail || !adminPassword) {
+    throw new Error(
+      "ADMIN_EMAIL and ADMIN_PASSWORD environment variables must be set before running seed."
+    );
+  }
 
   await prisma.user.upsert({
     where: { email: adminEmail },

@@ -1,10 +1,20 @@
 import { NextResponse } from "next/server";
-import { sendCustomerInvoiceEmail } from "@/lib/email/resend";
 import { verifyRazorpayWebhookSignature } from "@/lib/payments/razorpay";
+import { settlePaidOrder } from "@/lib/payments/settle";
 import { prisma } from "@/lib/prisma";
+
+const PLACEHOLDER = "paste here Razorpay api";
 
 export async function POST(req: Request) {
   try {
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET?.trim();
+    if (!webhookSecret || webhookSecret === PLACEHOLDER) {
+      return NextResponse.json(
+        { error: "Webhook service is not configured" },
+        { status: 503 }
+      );
+    }
+
     const rawBody = await req.text();
     const signature = req.headers.get("x-razorpay-signature") ?? "";
 
@@ -22,46 +32,42 @@ export async function POST(req: Request) {
           entity?: {
             id?: string;
             order_id?: string;
+            amount?: number;
+            currency?: string;
+          };
+        };
+        order?: {
+          entity?: {
+            id?: string;
+            amount_paid?: number;
+            currency?: string;
           };
         };
       };
     };
 
     if (event.event === "payment.captured" || event.event === "order.paid") {
-      const rzpOrderId = event.payload?.payment?.entity?.order_id;
-      const rzpPaymentId = event.payload?.payment?.entity?.id ?? "";
+      const paymentEntity = event.payload?.payment?.entity;
+      const orderEntity = event.payload?.order?.entity;
+      const rzpOrderId = paymentEntity?.order_id ?? orderEntity?.id;
+      const rzpPaymentId = paymentEntity?.id ?? "";
+      const paidAmount = paymentEntity?.amount ?? orderEntity?.amount_paid;
+      const paidCurrency = paymentEntity?.currency ?? orderEntity?.currency;
 
       if (rzpOrderId) {
         const order = await prisma.order.findFirst({
           where: { razorpayOrderId: rzpOrderId },
-          include: { items: true },
+          select: { id: true, total: true },
         });
 
-        // Idempotent: only process once if not yet PAID
-        if (order && order.paymentStatus !== "PAID") {
-          const updated = await prisma.order.update({
-            where: { id: order.id },
-            data: {
-              paymentStatus: "PAID",
-              orderStatus: "CONFIRMED",
-              razorpayPaymentId: rzpPaymentId,
-            },
-            include: { items: true },
-          });
+        const amountMatches = order
+          ? paidCurrency === "INR" && paidAmount === order.total * 100
+          : false;
 
-          await sendCustomerInvoiceEmail({
-            orderNumber: updated.orderNumber,
-            customerName: updated.customerName,
-            customerEmail: updated.customerEmail,
-            addressLine: updated.addressLine,
-            city: updated.city,
-            state: updated.state,
-            country: updated.country,
-            paymentStatus: updated.paymentStatus,
-            subtotal: updated.subtotal,
-            shippingFee: updated.shippingFee,
-            total: updated.total,
-            items: updated.items,
+        if (order && amountMatches) {
+          await settlePaidOrder({
+            orderId: order.id,
+            razorpayPaymentId: rzpPaymentId,
           });
         }
       }

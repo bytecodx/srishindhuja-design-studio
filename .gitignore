@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.next-e2e/
 /out/
 
 # production
@@ -37,8 +38,14 @@ yarn-error.log*
 # local sqlite database
 /prisma/*.db*
 
-# vercel
+# vercel / netlify
 .vercel
+.netlify
+
+# database backups (must never be committed)
+*.dump
+*.sql
+/backups/
 
 # typescript
 *.tsbuildinfo

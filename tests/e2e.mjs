@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import { spawn } from "child_process";
 import assert from "assert";
 import { PrismaClient } from "@prisma/client";
@@ -47,10 +48,21 @@ async function test(name, fn) {
 
 async function main() {
   const mode = process.env.E2E_DEV === "1" ? "dev" : "start";
+  const args = ["next", mode, "-p", String(PORT), "-H", "127.0.0.1"];
+  if (mode === "dev" && process.env.E2E_WEBPACK === "1") {
+    args.push("--webpack");
+  }
   const server = spawn(
     process.platform === "win32" ? "npx.cmd" : "npx",
-    ["next", mode, "-p", String(PORT)],
-    { stdio: ["ignore", "pipe", "pipe"], shell: process.platform === "win32" }
+    args,
+    {
+      stdio: ["ignore", "pipe", "pipe"],
+      shell: process.platform === "win32",
+      env:
+        mode === "dev"
+          ? { ...process.env, NEXT_DIST_DIR: ".next-e2e" }
+          : process.env,
+    }
   );
   let serverLog = "";
   server.stdout?.on("data", (d) => (serverLog += d.toString()));
@@ -75,16 +87,18 @@ async function main() {
         "/kids?gender=boy",
         "/kids?gender=girl",
         "/women",
+        "/six-yards",
         "/men",
         "/new-arrivals",
         "/lookbook",
-        "/about",
+        "/my-story",
         "/contact",
         "/faq",
         "/checkout",
         "/privacy",
         "/terms",
         "/shipping",
+        "/refund-policy",
         "/shop?category=girls-wear",
         "/shop?category=boys-wear",
         "/shop?category=muslin-essentials",
@@ -100,30 +114,65 @@ async function main() {
         }
         if (p === "/") {
           const html = await res.text();
-          const cssMatch = html.match(/href="(\/_next\/static\/chunks\/[^"]+\.css)"/);
-          assert.ok(cssMatch, "Homepage should include compiled CSS chunk");
-          const cssRes = await fetch(`${BASE_URL}${cssMatch[1]}`);
-          if (cssRes.status !== 200) {
-            throw new Error(`CSS ${cssMatch[1]} returned ${cssRes.status}: ${await cssRes.text()}`);
+          const cssMatches = [...html.matchAll(/href="(\/_next\/static\/[^"]+\.css[^"]*)"/g)].map(
+            (m) => m[1]
+          );
+          assert.ok(cssMatches.length > 0, "Homepage should include compiled CSS chunk");
+          let cssText = "";
+          for (const cssHref of cssMatches) {
+            const cssRes = await fetch(`${BASE_URL}${cssHref}`);
+            if (cssRes.status !== 200) {
+              throw new Error(`CSS ${cssHref} returned ${cssRes.status}: ${await cssRes.text()}`);
+            }
+            cssText += await cssRes.text();
           }
-          const cssText = await cssRes.text();
           assert.ok(
-            cssText.includes("--olive") && cssText.includes("grid-cols-1"),
-            "Compiled Tailwind CSS should contain design tokens and utility classes"
+            cssText.includes("--olive") &&
+              (process.env.E2E_WEBPACK === "1" || cssText.includes("grid-cols-1")),
+            `Compiled CSS should contain design tokens${process.env.E2E_WEBPACK === "1" ? "" : " and Tailwind utility classes"} (checked ${cssMatches.join(", ")})`
           );
         }
       }
     });
 
-    await test("T2: DB API returns 5 categories and 29 seeded products", async () => {
+    await test("T2: DB API returns 6 categories and 117 seeded products", async () => {
       const res = await fetch(`${BASE_URL}/api/products`);
       assert.strictEqual(res.status, 200);
       const data = await res.json();
-      assert.strictEqual(data.categories.length, 5);
-      assert.ok(data.products.length >= 29);
+      assert.strictEqual(data.categories.length, 6);
+      assert.ok(data.products.length >= 117);
     });
 
-    await test("T3: User registration with password & duplicate rejection", async () => {
+    await test("T3: User registration with Email OTP, no OTP leak & duplicate rejection", async () => {
+      const otpRes = await fetch(`${BASE_URL}/api/auth/register-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "E2E Test User",
+          email: testEmail,
+          phone: "+91 90000 00000",
+        }),
+      });
+      const otpData = await otpRes.json();
+      assert.strictEqual(otpData.devOtp, undefined, "OTP must never be returned in API response");
+
+      // Insert a known test OTP hash in DB for E2E verification without API leak
+      const testOtp = "654321";
+      const testOtpHash = createHash("sha256").update(testOtp).digest("hex");
+      await prisma.registrationOtp.updateMany({
+        where: { email: testEmail, used: false },
+        data: { used: true },
+      });
+      await prisma.registrationOtp.create({
+        data: {
+          email: testEmail,
+          phone: "+91 90000 00000",
+          channel: "email",
+          otpHash: testOtpHash,
+          expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+        },
+      });
+
       const res = await fetch(`${BASE_URL}/api/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -132,6 +181,7 @@ async function main() {
           email: testEmail,
           phone: "+91 90000 00000",
           password: testPassword,
+          otp: testOtp,
         }),
       });
       assert.strictEqual(res.status, 201);
@@ -148,6 +198,7 @@ async function main() {
           name: "Duplicate",
           email: testEmail,
           password: testPassword,
+          otp: testOtp,
         }),
       });
       assert.strictEqual(dup.status, 409);
@@ -213,7 +264,7 @@ async function main() {
           "Content-Type": "application/json",
           Cookie: customerCookie,
         },
-        body: JSON.stringify({ productId: "m172sh1tn8qds70mmnbzrprf2s8hys2q" }),
+        body: JSON.stringify({ productId: "clt-boy-charcoal-star-shirt" }),
       });
       assert.strictEqual(wish.status, 200);
       const wishData = await wish.json();
@@ -351,7 +402,7 @@ async function main() {
       createdProductId = "";
     });
 
-    await test("T9: Password reset flow & login with new password", async () => {
+    await test("T9: Password reset flow (no token leak) & login with new password", async () => {
       const reqReset = await fetch(`${BASE_URL}/api/auth/forgot-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -359,7 +410,23 @@ async function main() {
       });
       assert.strictEqual(reqReset.status, 200);
       const resetData = await reqReset.json();
-      assert.ok(resetData.resetCode, "Reset code should be returned in dev/test");
+      assert.strictEqual(resetData.resetCode, undefined, "Reset code must never be returned in API response");
+
+      // Create known test reset token in DB for E2E verification
+      const user = await prisma.user.findUniqueOrThrow({ where: { email: testEmail } });
+      const testResetCode = "E2ERESET";
+      const testTokenHash = createHash("sha256").update(testResetCode).digest("hex");
+      await prisma.passwordResetToken.updateMany({
+        where: { userId: user.id, used: false },
+        data: { used: true },
+      });
+      await prisma.passwordResetToken.create({
+        data: {
+          token: testTokenHash,
+          userId: user.id,
+          expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+        },
+      });
 
       const newPass = "NewSecretPass456!";
       const confirm = await fetch(`${BASE_URL}/api/auth/reset-password`, {
@@ -367,7 +434,7 @@ async function main() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: testEmail,
-          code: resetData.resetCode,
+          code: testResetCode,
           newPassword: newPass,
         }),
       });
@@ -399,9 +466,9 @@ async function main() {
           paymentMethod: "razorpay",
           items: [
             {
-              productId: "m172sh1tn8qds70mmnbzrprf2s8hys2q",
+              productId: "clt-boy-charcoal-star-shirt",
               size: "2-3yr",
-              color: "Black & White",
+              color: "Charcoal",
               quantity: 2,
             },
           ],
@@ -483,6 +550,29 @@ async function main() {
       });
       assert.strictEqual(badImgRes.status, 400);
     });
+
+    await test("T12: Payment ownership guard & Admin upload auth guard", async () => {
+      const unauthPayRes = await fetch(
+        `${BASE_URL}/api/payments/razorpay/create-order`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderId: createdOrderId }),
+        }
+      );
+      assert.strictEqual(unauthPayRes.status, 403);
+
+      const unauthUploadRes = await fetch(`${BASE_URL}/api/admin/upload`, {
+        method: "POST",
+      });
+      assert.strictEqual(unauthUploadRes.status, 401);
+
+      const custUploadRes = await fetch(`${BASE_URL}/api/admin/upload`, {
+        method: "POST",
+        headers: { Cookie: customerCookie },
+      });
+      assert.strictEqual(custUploadRes.status, 403);
+    });
   } finally {
     // Cleanup test DB records
     if (createdOrderId) {
@@ -500,6 +590,9 @@ async function main() {
     }
     await prisma.$disconnect();
     server.kill();
+    if (results.length === 0 && serverLog.trim()) {
+      console.error("\n--- Server Output ---\n" + serverLog.slice(-3000));
+    }
   }
 
   const passed = results.filter((r) => r.status === "PASS").length;

@@ -48,6 +48,9 @@ function AccountContent() {
   const [authEmail, setAuthEmail] = useState("");
   const [authPhone, setAuthPhone] = useState("");
   const [authPassword, setAuthPassword] = useState("");
+  const [regStep, setRegStep] = useState<"details" | "otp">("details");
+  const [regOtp, setRegOtp] = useState("");
+  const [regNotice, setRegNotice] = useState("");
   const [resetCode, setResetCode] = useState("");
   const [resetStep, setResetStep] = useState<"request" | "confirm">("request");
   const [resetNotice, setResetNotice] = useState("");
@@ -95,11 +98,7 @@ function AccountContent() {
             return;
           }
           setResetStep("confirm");
-          setResetNotice(
-            data.resetCode
-              ? `Your reset code is: ${data.resetCode}`
-              : data.message
-          );
+          setResetNotice(data.message);
           return;
         }
 
@@ -125,6 +124,26 @@ function AccountContent() {
         return;
       }
 
+      if (authMode === "register" && regStep === "details") {
+        const otpRes = await fetch("/api/auth/register-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: authName,
+            email: authEmail,
+            phone: authPhone,
+          }),
+        });
+        const otpData = await otpRes.json();
+        if (!otpRes.ok) {
+          setAuthError(otpData.error || "Unable to send OTP");
+          return;
+        }
+        setRegStep("otp");
+        setRegNotice(otpData.message);
+        return;
+      }
+
       const endpoint =
         authMode === "register" ? "/api/auth/register" : "/api/auth/login";
       const payload =
@@ -134,6 +153,7 @@ function AccountContent() {
               email: authEmail,
               phone: authPhone,
               password: authPassword,
+              otp: regOtp,
             }
           : {
               email: authEmail,
@@ -153,6 +173,9 @@ function AccountContent() {
 
       await refreshAuth();
       setAuthPassword("");
+      setRegOtp("");
+      setRegStep("details");
+      setRegNotice("");
       if (redirectTarget && redirectTarget.startsWith("/")) {
         router.push(redirectTarget);
       }
@@ -271,6 +294,8 @@ function AccountContent() {
                     type="button"
                     onClick={() => {
                       setAuthMode("register");
+                      setRegStep("details");
+                      setRegNotice("");
                       setAuthError("");
                       setResetNotice("");
                     }}
@@ -334,10 +359,10 @@ function AccountContent() {
                     />
                   </div>
 
-                  {authMode === "register" && (
+                  {authMode === "register" && regStep === "details" && (
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-[var(--text)]/80">
-                        Phone Number (optional)
+                        Phone Number (optional, for delivery updates)
                       </label>
                       <input
                         type="tel"
@@ -345,6 +370,38 @@ function AccountContent() {
                         onChange={(e) => setAuthPhone(e.target.value)}
                         placeholder="+91 98765 43210"
                         className="h-10 w-full rounded-[8px] border border-[var(--border)] bg-[var(--bg)] px-3 text-sm focus:border-[var(--olive)] focus:outline-none"
+                      />
+                    </div>
+                  )}
+
+                  {authMode === "register" && regStep === "otp" && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-medium text-[var(--text)]/80">
+                          6-Digit Verification OTP
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRegStep("details");
+                            setRegOtp("");
+                            setRegNotice("");
+                          }}
+                          className="text-xs text-[var(--olive)] hover:underline"
+                        >
+                          Edit details
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        required
+                        pattern="\d{6}"
+                        maxLength={6}
+                        value={regOtp}
+                        onChange={(e) => setRegOtp(e.target.value.replace(/\D/g, ""))}
+                        placeholder="Enter 6-digit OTP"
+                        className="h-10 w-full rounded-[2px] border border-[var(--border)] bg-[var(--bg)] px-3 text-sm tracking-[0.25em] focus:border-[var(--olive)] focus:outline-none"
                       />
                     </div>
                   )}
@@ -365,7 +422,9 @@ function AccountContent() {
                     </div>
                   )}
 
-                  {(authMode !== "reset" || resetStep === "confirm") && (
+                  {(authMode === "login" ||
+                    (authMode === "register" && regStep === "details") ||
+                    (authMode === "reset" && resetStep === "confirm")) && (
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-[var(--text)]/80">
                         {authMode === "reset" ? "New Password" : "Password"}
@@ -402,9 +461,9 @@ function AccountContent() {
                     </div>
                   )}
 
-                  {resetNotice && (
+                  {(resetNotice || regNotice) && (
                     <p className="border border-[var(--olive)]/40 bg-[var(--bg)] px-3 py-2 text-xs text-[var(--olive)] font-medium">
-                      {resetNotice}
+                      {regNotice || resetNotice}
                     </p>
                   )}
 
@@ -424,7 +483,9 @@ function AccountContent() {
                       : authMode === "login"
                         ? "Sign In"
                         : authMode === "register"
-                          ? "Create Account"
+                          ? regStep === "details"
+                            ? "Send Verification OTP"
+                            : "Verify OTP & Create Account"
                           : resetStep === "request"
                             ? "Get Reset Code"
                             : "Update Password"}

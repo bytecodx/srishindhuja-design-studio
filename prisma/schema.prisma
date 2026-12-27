@@ -1,10 +1,12 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model User {
@@ -30,6 +32,18 @@ model PasswordResetToken {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model RegistrationOtp {
+  id        String   @id @default(cuid())
+  email     String
+  phone     String   @default("")
+  channel   String   @default("email") // email | phone | both
+  otpHash   String
+  attempts  Int      @default(0)
+  used      Boolean  @default(false)
+  expiresAt DateTime
   createdAt DateTime @default(now())
 }
 
@@ -71,6 +85,7 @@ model Product {
   recentPurchaseCount Int      @default(0)
   badge               String?
   isActive            Boolean  @default(true)
+  version             Int      @default(0)
   createdAtMs         Float    @default(0)
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
@@ -90,7 +105,8 @@ model Order {
   country           String      @default("India")
   paymentMethod     String      @default("razorpay")
   paymentStatus     String      @default("PENDING") // PENDING | PAID
-  orderStatus       String      @default("PLACED") // PLACED | CONFIRMED | PACKED | SHIPPED | DELIVERED | CANCELLED
+  orderStatus       String      @default("PLACED") // PLACED | CONFIRMED | PACKED | SHIPPED | DELIVERED | CANCELLED | MANUAL_REFUND_REQUIRED | REFUNDED
+  stockDeducted     Boolean     @default(false)
   trackingNumber    String      @default("")
   razorpayOrderId   String      @default("")
   razorpayPaymentId String      @default("")

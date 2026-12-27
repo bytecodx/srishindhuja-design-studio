@@ -3,9 +3,11 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useReducedMotion } from "motion/react";
 import {
   Check,
+  CreditCard,
   Heart,
   Minus,
   Plus,
@@ -26,6 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export function ProductDetail({ product }: { product: StoreProduct }) {
+  const router = useRouter();
   const prefersReduced = useReducedMotion();
 
   const allImages = useMemo(() => {
@@ -84,6 +87,17 @@ export function ProductDetail({ product }: { product: StoreProduct }) {
     });
     setAddedFeedback(true);
     setTimeout(() => setAddedFeedback(false), 2000);
+  }
+
+  function handleBuyNow() {
+    if (stockCount <= 0) return;
+    addToCart(product, {
+      size: selectedSize || "Standard",
+      color: selectedColor || "Default",
+      unitPrice: effectivePrice,
+      quantity,
+    });
+    router.push("/checkout");
   }
 
   return (
@@ -328,41 +342,55 @@ export function ProductDetail({ product }: { product: StoreProduct }) {
             </div>
 
             {/* Actions */}
-            <div className="flex gap-3">
-              <Button
-                size="lg"
-                disabled={stockCount <= 0}
-                onClick={handleAddToBag}
-                className="flex-1 gap-2"
-              >
-                {addedFeedback ? (
-                  <>
-                    <Check className="h-4 w-4" />
-                    ADDED TO BAG
-                  </>
-                ) : (
-                  <>
-                    <ShoppingBag className="h-4 w-4" />
-                    ADD TO CART
-                  </>
-                )}
-              </Button>
+            <div className="space-y-2.5">
+              <div className="flex gap-3">
+                <Button
+                  size="lg"
+                  variant="outline"
+                  disabled={stockCount <= 0}
+                  onClick={handleAddToBag}
+                  className="flex-1 gap-2"
+                >
+                  {addedFeedback ? (
+                    <>
+                      <Check className="h-4 w-4" />
+                      ADDED TO BAG
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingBag className="h-4 w-4" />
+                      ADD TO CART
+                    </>
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  onClick={() => toggleWishlist(product.id)}
+                  aria-label={
+                    wishlisted ? "Remove from wishlist" : "Save to wishlist"
+                  }
+                  className="px-4"
+                >
+                  <Heart
+                    className={cn(
+                      "h-5 w-5",
+                      wishlisted && "fill-[var(--olive)] text-[var(--olive)]"
+                    )}
+                  />
+                </Button>
+              </div>
+
               <Button
                 type="button"
-                variant="outline"
                 size="lg"
-                onClick={() => toggleWishlist(product.id)}
-                aria-label={
-                  wishlisted ? "Remove from wishlist" : "Save to wishlist"
-                }
-                className="px-4"
+                disabled={stockCount <= 0}
+                onClick={handleBuyNow}
+                className="w-full gap-2"
               >
-                <Heart
-                  className={cn(
-                    "h-5 w-5",
-                    wishlisted && "fill-[var(--olive)] text-[var(--olive)]"
-                  )}
-                />
+                <CreditCard className="h-4 w-4" />
+                BUY NOW
               </Button>
             </div>
 

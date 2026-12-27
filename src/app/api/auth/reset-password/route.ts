@@ -25,7 +25,9 @@ export async function POST(req: Request) {
   }
 
   const ip = getClientIp(req);
-  const rl = checkRateLimit(`reset:${ip}`, 8, 60 * 1000);
+  const rl = await checkRateLimit(`reset:${ip}`, 8, 60 * 1000, {
+    failClosed: true,
+  });
   if (!rl.allowed) {
     return rateLimitResponse(rl.retryAfterSec);
   }

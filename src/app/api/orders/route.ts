@@ -8,6 +8,7 @@ import {
   checkRateLimit,
   getClientIp,
   rateLimitResponse,
+  signOrderAccessToken,
   verifySameOrigin,
 } from "@/lib/security";
 import { calculateShippingINR } from "@/lib/shipping";
@@ -22,7 +23,7 @@ const createOrderSchema = z.object({
   city: z.string().trim().min(2).max(100),
   state: z.string().trim().max(80).optional().default(""),
   country: z.string().trim().min(2).max(60).default("India"),
-  paymentMethod: z.enum(["cod", "razorpay"]).default("razorpay"),
+  paymentMethod: z.enum(["razorpay"]).default("razorpay"),
   items: z
     .array(
       z.object({
@@ -43,7 +44,7 @@ export async function GET(req: Request) {
   // Guest / direct tracking lookup by orderNumber + email (rate limited & PII-minimized)
   if (orderNumber && email) {
     const ip = getClientIp(req);
-    const rl = checkRateLimit(`order-lookup:${ip}`, 20, 60 * 1000);
+    const rl = await checkRateLimit(`order-lookup:${ip}`, 20, 60 * 1000);
     if (!rl.allowed) {
       return rateLimitResponse(rl.retryAfterSec);
     }
@@ -98,7 +99,7 @@ export async function POST(req: Request) {
   }
 
   const ip = getClientIp(req);
-  const rl = checkRateLimit(`order-create:${ip}`, 10, 60 * 1000);
+  const rl = await checkRateLimit(`order-create:${ip}`, 10, 60 * 1000);
   if (!rl.allowed) {
     return rateLimitResponse(rl.retryAfterSec);
   }
@@ -137,14 +138,25 @@ export async function POST(req: Request) {
 
     let subtotal = 0;
 
+    const unavailableProductIds = Array.from(
+      new Set(
+        d.items
+          .filter((item) => !productMap.has(item.productId))
+          .map((item) => item.productId)
+      )
+    );
+    if (unavailableProductIds.length > 0) {
+      return NextResponse.json(
+        {
+          error: "One or more products in your bag are no longer available.",
+          unavailableProductIds,
+        },
+        { status: 400 }
+      );
+    }
+
     for (const item of d.items) {
-      const prod = productMap.get(item.productId);
-      if (!prod) {
-        return NextResponse.json(
-          { error: "One or more products are no longer available." },
-          { status: 400 }
-        );
-      }
+      const prod = productMap.get(item.productId)!;
 
       const availableStock = getVariantStock(prod, item.size, item.color);
       if (prod.stockMap.length > 0 && availableStock < item.quantity) {
@@ -214,7 +226,11 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json(
-      { order, invoiceEmailSent: invoiceResult.sent },
+      {
+        order,
+        orderAccessToken: signOrderAccessToken(order.id),
+        invoiceEmailSent: invoiceResult.sent,
+      },
       { status: 201 }
     );
   } catch {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +12,7 @@ import {
   Search,
   ShoppingBag,
   Trash2,
+  Upload,
   Users,
   X,
 } from "lucide-react";
@@ -94,6 +95,8 @@ export function AdminDashboard({
   );
   const [badge, setBadge] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [sizesText, setSizesText] = useState("1-2yr, 2-3yr, 3-4yr, 4-5yr");
   const [colorName, setColorName] = useState("Olive");
   const [colorHex, setColorHex] = useState("#5A6B4D");
@@ -184,6 +187,41 @@ export function AdminDashboard({
     setStockPerSize(String(product.stockMap[0]?.quantity ?? 5));
     setError("");
     setModalOpen(true);
+  }
+
+  async function handleImageFileChange(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError("");
+    if (file.size > 4 * 1024 * 1024) {
+      setError("Image must be under 4 MB.");
+      e.target.value = "";
+      return;
+    }
+    setUploadingImage(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Image upload failed");
+        return;
+      }
+      if (data.url) {
+        setImageUrl(data.url);
+      }
+    } catch {
+      setError("Network error while uploading image.");
+    } finally {
+      setUploadingImage(false);
+      e.target.value = "";
+    }
   }
 
   async function handleSaveProduct(e: React.FormEvent) {
@@ -487,7 +525,21 @@ export function AdminDashboard({
 
       {/* TAB 2: ORDERS & TRACKING */}
       {tab === "orders" && (
-        <div className="overflow-x-auto border border-[var(--border)] bg-[var(--white)]">
+        <div className="space-y-4">
+          {orders.some((o) => o.orderStatus === "MANUAL_REFUND_REQUIRED") && (
+            <div className="border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+              <strong>Action Required:</strong>{" "}
+              {
+                orders.filter(
+                  (o) => o.orderStatus === "MANUAL_REFUND_REQUIRED"
+                ).length
+              }{" "}
+              paid order(s) could not be fulfilled because stock ran out during
+              checkout. Issue a manual refund in Razorpay and update the status
+              to <code>REFUNDED</code>.
+            </div>
+          )}
+          <div className="overflow-x-auto border border-[var(--border)] bg-[var(--white)]">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-[var(--border)] bg-[var(--bg)] text-xs uppercase tracking-wider text-[var(--text-muted)]">
               <tr>
@@ -518,6 +570,11 @@ export function AdminDashboard({
                       <p className="text-xs text-[var(--text-muted)]">
                         {order.paymentMethod.toUpperCase()} • {order.country}
                       </p>
+                      {order.orderStatus === "MANUAL_REFUND_REQUIRED" && (
+                        <span className="mt-1 inline-block bg-red-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-red-800">
+                          Manual Refund Required
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-medium">{order.customerName}</p>
@@ -544,6 +601,10 @@ export function AdminDashboard({
                         <option value="SHIPPED">SHIPPED</option>
                         <option value="DELIVERED">DELIVERED</option>
                         <option value="CANCELLED">CANCELLED</option>
+                        <option value="MANUAL_REFUND_REQUIRED">
+                          MANUAL_REFUND_REQUIRED
+                        </option>
+                        <option value="REFUNDED">REFUNDED</option>
                       </select>
                     </td>
                     <td className="px-4 py-3">
@@ -566,6 +627,7 @@ export function AdminDashboard({
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
@@ -762,17 +824,47 @@ export function AdminDashboard({
                 </div>
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <label className="text-xs font-medium text-[var(--text)]">
-                  Image URL
+                  Product Image (Browse from PC/Mobile or paste URL)
                 </label>
-                <input
-                  type="url"
-                  value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
-                  placeholder="https://res.cloudinary.com/..."
-                  className="h-10 w-full border border-[var(--border)] bg-[var(--white)] px-3 text-sm"
-                />
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    placeholder="/images/collection/... or https://..."
+                    className="h-10 flex-1 border border-[var(--border)] bg-[var(--white)] px-3 text-sm"
+                  />
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/*"
+                    onChange={handleImageFileChange}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={uploadingImage}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="h-10 gap-1.5 px-3 shrink-0"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    {uploadingImage ? "Uploading..." : "Browse"}
+                  </Button>
+                </div>
+                {imageUrl && (
+                  <div className="relative h-24 w-20 overflow-hidden border border-[var(--border)] bg-[var(--white)]">
+                    <Image
+                      src={imageUrl}
+                      alt="Product preview"
+                      fill
+                      sizes="80px"
+                      className="object-cover"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1">

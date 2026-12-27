@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { sendPasswordResetEmail } from "@/lib/email/resend";
 import {
   checkRateLimit,
   getClientIp,
@@ -20,7 +21,9 @@ export async function POST(req: Request) {
   }
 
   const ip = getClientIp(req);
-  const rl = checkRateLimit(`forgot:${ip}`, 5, 60 * 1000);
+  const rl = await checkRateLimit(`forgot:${ip}`, 5, 60 * 1000, {
+    failClosed: true,
+  });
   if (!rl.allowed) {
     return rateLimitResponse(rl.retryAfterSec);
   }
@@ -65,13 +68,16 @@ export async function POST(req: Request) {
       }),
     ]);
 
-    const exposeForLocalDev =
-      process.env.NODE_ENV !== "production" && !process.env.RESEND_API_KEY;
+    await sendPasswordResetEmail({
+      email: user.email,
+      name: user.name,
+      code,
+    });
 
     return NextResponse.json({
       ok: true,
-      message: "If an account exists for that email, a reset code has been generated.",
-      ...(exposeForLocalDev ? { resetCode: code } : {}),
+      message:
+        "If an account exists for that email, a reset code has been sent.",
     });
   } catch {
     return NextResponse.json(

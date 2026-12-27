@@ -27,10 +27,12 @@ export function CategoryGrid({
         products.find((p) => p.category === "Boys Wear")?.images[0] ?? null,
     },
     {
-      title: "All Kids",
-      subtitle: "Boy & Girl collections",
-      href: "/kids",
-      image: products[0]?.images[0] ?? null,
+      title: "Six Yards",
+      subtitle: "Handcrafted drapes & sarees",
+      href: "/six-yards",
+      image:
+        products.find((p) => p.category === "Six Yards")?.images[0] ??
+        "/images/story/rooted-in-heritage.jpg",
     },
     {
       title: "Collections",

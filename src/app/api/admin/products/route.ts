@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
@@ -110,6 +111,8 @@ export async function POST(req: Request) {
       isActive: true,
     },
   });
+
+  revalidateTag("catalog", { expire: 0 });
 
   return NextResponse.json(
     { product: serializeProduct(created) },

@@ -33,6 +33,11 @@ export async function createRazorpayOrder(params: {
     throw new Error("Razorpay API keys are not configured.");
   }
 
+  const amountPaise = Math.round(params.amountInr * 100);
+  if (!Number.isFinite(amountPaise) || amountPaise < 100) {
+    throw new Error("Amount must be at least 100 paise (INR 1).");
+  }
+
   const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
   const res = await fetch("https://api.razorpay.com/v1/orders", {
     method: "POST",
@@ -41,7 +46,7 @@ export async function createRazorpayOrder(params: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      amount: Math.round(params.amountInr * 100), // paise
+      amount: amountPaise, // paise
       currency: "INR",
       receipt: params.receipt,
       notes: params.notes ?? {},

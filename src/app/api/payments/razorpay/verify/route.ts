@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { sendCustomerInvoiceEmail } from "@/lib/email/resend";
 import { verifyRazorpayPaymentSignature } from "@/lib/payments/razorpay";
-import { verifySameOrigin } from "@/lib/security";
+import { settlePaidOrder } from "@/lib/payments/settle";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+  verifySameOrigin,
+} from "@/lib/security";
 import { prisma } from "@/lib/prisma";
 
 const verifySchema = z.object({
@@ -15,6 +20,12 @@ const verifySchema = z.object({
 export async function POST(req: Request) {
   if (!verifySameOrigin(req)) {
     return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
+
+  const ip = getClientIp(req);
+  const rl = await checkRateLimit(`rzp-verify:${ip}`, 15, 60 * 1000);
+  if (!rl.allowed) {
+    return rateLimitResponse(rl.retryAfterSec);
   }
 
   try {
@@ -33,9 +44,16 @@ export async function POST(req: Request) {
       include: { items: true },
     });
 
-    if (!order || order.razorpayOrderId !== d.razorpayOrderId) {
+    if (
+      !order ||
+      !order.razorpayOrderId ||
+      order.orderStatus === "CANCELLED" ||
+      order.orderStatus === "MANUAL_REFUND_REQUIRED" ||
+      order.orderStatus === "REFUNDED" ||
+      order.razorpayOrderId !== d.razorpayOrderId
+    ) {
       return NextResponse.json(
-        { error: "Order mismatch for payment verification" },
+        { error: "Order mismatch or ineligible status for payment verification" },
         { status: 400 }
       );
     }
@@ -53,36 +71,16 @@ export async function POST(req: Request) {
       );
     }
 
-    if (order.paymentStatus !== "PAID") {
-      const updated = await prisma.order.update({
-        where: { id: order.id },
-        data: {
-          paymentStatus: "PAID",
-          orderStatus: "CONFIRMED",
-          razorpayPaymentId: d.razorpayPaymentId,
-        },
-        include: { items: true },
-      });
+    const settlement = await settlePaidOrder({
+      orderId: order.id,
+      razorpayPaymentId: d.razorpayPaymentId,
+    });
 
-      await sendCustomerInvoiceEmail({
-        orderNumber: updated.orderNumber,
-        customerName: updated.customerName,
-        customerEmail: updated.customerEmail,
-        addressLine: updated.addressLine,
-        city: updated.city,
-        state: updated.state,
-        country: updated.country,
-        paymentStatus: updated.paymentStatus,
-        subtotal: updated.subtotal,
-        shippingFee: updated.shippingFee,
-        total: updated.total,
-        items: updated.items,
-      });
-
-      return NextResponse.json({ ok: true, order: updated });
-    }
-
-    return NextResponse.json({ ok: true, order });
+    return NextResponse.json({
+      ok: true,
+      status: settlement.status,
+      order: settlement.order,
+    });
   } catch {
     return NextResponse.json(
       { error: "Payment verification failed" },

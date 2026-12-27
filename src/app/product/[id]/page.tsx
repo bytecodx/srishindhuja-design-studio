@@ -8,7 +8,7 @@ import { ProductSection } from "@/components/home/ProductSection";
 import { getVariantStock } from "@/data/storefront";
 import { getDbProductById, getDbProducts } from "@/lib/products";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export async function generateMetadata({
   params,

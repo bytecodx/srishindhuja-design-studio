@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
+import { verifySameOrigin } from "@/lib/security";
 import { prisma } from "@/lib/prisma";
 
 const updateSchema = z.object({
@@ -12,6 +13,8 @@ const updateSchema = z.object({
       "SHIPPED",
       "DELIVERED",
       "CANCELLED",
+      "MANUAL_REFUND_REQUIRED",
+      "REFUNDED",
     ])
     .optional(),
   paymentStatus: z.enum(["PENDING", "PAID"]).optional(),
@@ -22,6 +25,9 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!verifySameOrigin(req)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

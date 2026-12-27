@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+  verifySameOrigin,
+} from "@/lib/security";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
@@ -23,7 +29,14 @@ export async function GET() {
       : "Verified Family",
   }));
 
-  return NextResponse.json({ reviews });
+  return NextResponse.json(
+    { reviews },
+    {
+      headers: {
+        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+      },
+    }
+  );
 }
 
 const createReviewSchema = z.object({
@@ -32,6 +45,13 @@ const createReviewSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  if (!verifySameOrigin(req)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
+  const ip = getClientIp(req);
+  const rl = await checkRateLimit(`review:${ip}`, 10, 60 * 1000);
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
+
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json(

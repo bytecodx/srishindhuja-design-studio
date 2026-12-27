@@ -16,21 +16,44 @@ declare global {
   interface Window {
     Razorpay?: new (options: Record<string, unknown>) => {
       open: () => void;
+      on: (
+        event: string,
+        handler: (response: { error?: { description?: string } }) => void
+      ) => void;
     };
   }
 }
 
 export default function CheckoutPage() {
-  const { hydrated, cart, cartSubtotal, profile, clearCart } = useStore();
-  const [fullName, setFullName] = useState(profile?.name ?? "");
-  const [email, setEmail] = useState(profile?.email ?? "");
-  const [phone, setPhone] = useState(profile?.phone ?? "");
+  const {
+    hydrated,
+    cart,
+    cartSubtotal,
+    profile,
+    addresses,
+    clearCart,
+    removeFromCart,
+  } = useStore();
+  const savedAddr = addresses[0];
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
-  const [state, setState] = useState("Tamil Nadu");
+  const [state, setState] = useState("");
   const [country, setCountry] = useState("India");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [pendingOrder, setPendingOrder] = useState<{
+    order: {
+      id: string;
+      orderNumber: string;
+      total: number;
+      customerEmail: string;
+      paymentStatus: string;
+    };
+    orderAccessToken: string;
+  } | null>(null);
   const [placedOrder, setPlacedOrder] = useState<{
     orderNumber: string;
     total: number;
@@ -39,8 +62,9 @@ export default function CheckoutPage() {
     razorpayStaging?: boolean;
   } | null>(null);
 
+  const effectiveState = state || savedAddr?.state || "Tamil Nadu";
   const isIndia = country.trim().toLowerCase() === "india";
-  const shippingFee = calculateShippingINR(country, state);
+  const shippingFee = calculateShippingINR(country, effectiveState);
   const total = cartSubtotal + (cart.length > 0 ? shippingFee : 0);
 
   async function handlePlaceOrder(e: React.FormEvent) {
@@ -50,44 +74,86 @@ export default function CheckoutPage() {
     setSubmitting(true);
 
     try {
-      const customerName = fullName.trim() || profile?.name || "";
+      const customerName =
+        fullName.trim() || savedAddr?.fullName || profile?.name || "";
       const customerEmail = email.trim() || profile?.email || "";
-      const customerPhone = phone.trim() || profile?.phone || "";
+      const customerPhone =
+        phone.trim() || savedAddr?.phone || profile?.phone || "";
+      const customerAddress = address.trim() || savedAddr?.line1 || "";
+      const customerCity = city.trim() || savedAddr?.city || "";
 
-      // 1. Create server-validated order in DB
-      const orderRes = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customerName,
-          customerEmail,
-          customerPhone,
-          addressLine: address.trim(),
-          city: city.trim(),
-          state: isIndia ? state : "",
-          country,
-          paymentMethod: "razorpay",
-          items: cart.map((i) => ({
-            productId: i.productId,
-            size: i.size,
-            color: i.color,
-            quantity: i.quantity,
-          })),
-        }),
-      });
-      const orderData = await orderRes.json();
-      if (!orderRes.ok) {
-        setError(orderData.error || "Unable to place order");
+      let createdOrder = pendingOrder?.order;
+      let orderAccessToken = pendingOrder?.orderAccessToken;
+
+      if (!createdOrder || !orderAccessToken) {
+        // 1. Create server-validated order in DB
+        const orderRes = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            customerName,
+            customerEmail,
+            customerPhone,
+            addressLine: customerAddress,
+            city: customerCity,
+            state: isIndia ? effectiveState : "",
+            country,
+            paymentMethod: "razorpay",
+            items: cart.map((i) => ({
+              productId: i.productId,
+              size: i.size,
+              color: i.color,
+              quantity: i.quantity,
+            })),
+          }),
+        });
+        const orderData = await orderRes.json();
+        if (!orderRes.ok) {
+          if (
+            Array.isArray(orderData.unavailableProductIds) &&
+            orderData.unavailableProductIds.length > 0
+          ) {
+            const unavailableSet = new Set<string>(
+              orderData.unavailableProductIds
+            );
+            const removedItems = cart.filter((item) =>
+              unavailableSet.has(item.productId)
+            );
+            removedItems.forEach((item) => removeFromCart(item.key));
+            const removedNames = Array.from(
+              new Set(removedItems.map((item) => item.name))
+            );
+            setError(
+              removedNames.length > 0
+                ? `Removed unavailable item(s) from your bag: ${removedNames.join(", ")}. Please review your bag and try again.`
+                : orderData.error || "Unable to place order"
+            );
+          } else {
+            setError(orderData.error || "Unable to place order");
+          }
+          return;
+        }
+
+        createdOrder = orderData.order;
+        orderAccessToken = orderData.orderAccessToken;
+        if (createdOrder && orderAccessToken) {
+          setPendingOrder({ order: createdOrder, orderAccessToken });
+        }
+      }
+
+      if (!createdOrder || !orderAccessToken) {
+        setError("Unable to initialize order.");
         return;
       }
 
-      const createdOrder = orderData.order;
-
-      // 2. Initialize Razorpay order
+      // 2. Initialize Razorpay order (reuses existing razorpayOrderId on retry)
       const rzpRes = await fetch("/api/payments/razorpay/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId: createdOrder.id }),
+        body: JSON.stringify({
+          orderId: createdOrder.id,
+          orderAccessToken,
+        }),
       });
       const rzpData = await rzpRes.json();
 
@@ -123,6 +189,13 @@ export default function CheckoutPage() {
           contact: customerPhone,
         },
         theme: { color: "#5A6B4D" },
+        modal: {
+          ondismiss: () => {
+            setError(
+              "Payment cancelled. You can try again whenever you are ready."
+            );
+          },
+        },
         handler: async (response: {
           razorpay_order_id: string;
           razorpay_payment_id: string;
@@ -140,6 +213,7 @@ export default function CheckoutPage() {
           });
           const verifyData = await verifyRes.json();
           if (verifyRes.ok && verifyData.ok) {
+            setPendingOrder(null);
             setPlacedOrder({
               orderNumber: verifyData.order.orderNumber,
               total: verifyData.order.total,
@@ -155,6 +229,11 @@ export default function CheckoutPage() {
           }
         },
       });
+      rzp.on("payment.failed", (resp) => {
+        setError(
+          resp?.error?.description || "Payment failed. Please try again."
+        );
+      });
       rzp.open();
     } catch {
       setError("Network error while placing order.");
@@ -167,7 +246,7 @@ export default function CheckoutPage() {
     <div className="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--text)]">
       <Script
         src="https://checkout.razorpay.com/v1/checkout.js"
-        strategy="lazyOnload"
+        strategy="afterInteractive"
       />
       <Header />
       <main className="flex-1 mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 sm:py-14 lg:px-10">
@@ -277,7 +356,7 @@ export default function CheckoutPage() {
                 </select>
                 {isIndia && (
                   <select
-                    value={state}
+                    value={effectiveState}
                     onChange={(e) => setState(e.target.value)}
                     aria-label="State"
                     className="h-10 border border-[var(--border)] bg-[var(--bg)] px-3 text-sm sm:col-span-2"
@@ -296,7 +375,7 @@ export default function CheckoutPage() {
                   type="text"
                   required
                   placeholder="Street Address"
-                  value={address}
+                  value={address || savedAddr?.line1 || ""}
                   onChange={(e) => setAddress(e.target.value)}
                   className="h-10 border border-[var(--border)] bg-[var(--bg)] px-3 text-sm sm:col-span-2"
                 />
@@ -304,7 +383,7 @@ export default function CheckoutPage() {
                   type="text"
                   required
                   placeholder="City & Postal Code"
-                  value={city}
+                  value={city || savedAddr?.city || ""}
                   onChange={(e) => setCity(e.target.value)}
                   className="h-10 border border-[var(--border)] bg-[var(--bg)] px-3 text-sm sm:col-span-2"
                 />
@@ -356,7 +435,7 @@ export default function CheckoutPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[var(--text-muted)]">
-                    Shipping ({isIndia ? state : country})
+                    Shipping ({isIndia ? effectiveState : country})
                   </span>
                   <span>{formatINR(shippingFee)}</span>
                 </div>
@@ -386,8 +465,25 @@ export default function CheckoutPage() {
                 disabled={submitting}
                 className="w-full"
               >
-                {submitting ? "PROCESSING..." : `PAY ${formatINR(total)}`}
+                {submitting
+                  ? "OPENING RAZORPAY..."
+                  : `PAY ${formatINR(total)} WITH RAZORPAY`}
               </Button>
+
+              <p className="text-center text-[11px] text-[var(--text-muted)]">
+                By placing your order, you agree to our{" "}
+                <Link
+                  href="/refund-policy"
+                  className="text-[var(--olive)] underline"
+                >
+                  Refund &amp; Cancellation Policy
+                </Link>{" "}
+                and{" "}
+                <Link href="/terms" className="text-[var(--olive)] underline">
+                  Terms &amp; Conditions
+                </Link>
+                .
+              </p>
             </FadeIn>
           </form>
         )}

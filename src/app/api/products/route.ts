@@ -6,5 +6,12 @@ export async function GET() {
     getDbCategories(),
     getDbProducts(),
   ]);
-  return NextResponse.json({ categories, products });
+  return NextResponse.json(
+    { categories, products },
+    {
+      headers: {
+        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+      },
+    }
+  );
 }

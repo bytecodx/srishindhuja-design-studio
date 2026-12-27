@@ -20,7 +20,9 @@ export async function POST(req: Request) {
   }
 
   const ip = getClientIp(req);
-  const rl = checkRateLimit(`login:${ip}`, 15, 60 * 1000);
+  const rl = await checkRateLimit(`login:${ip}`, 15, 60 * 1000, {
+    failClosed: true,
+  });
   if (!rl.allowed) {
     return rateLimitResponse(rl.retryAfterSec);
   }
@@ -36,6 +38,13 @@ export async function POST(req: Request) {
     }
 
     const { email, password } = parsed.data;
+    const emailRl = await checkRateLimit(`login:email:${email}`, 8, 5 * 60 * 1000, {
+      failClosed: true,
+    });
+    if (!emailRl.allowed) {
+      return rateLimitResponse(emailRl.retryAfterSec);
+    }
+
     const user = await prisma.user.findUnique({ where: { email } });
 
     const passwordValid = user

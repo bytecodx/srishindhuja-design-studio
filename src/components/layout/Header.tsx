@@ -15,9 +15,10 @@ const NAV_LINKS = [
   { label: "KIDS — GIRL", href: "/kids?gender=girl" },
   { label: "WOMEN", href: "/women" },
   { label: "MEN", href: "/men" },
+  { label: "SIX YARDS", href: "/six-yards" },
   { label: "COLLECTIONS", href: "/shop" },
   { label: "LOOKBOOK", href: "/lookbook" },
-  { label: "ABOUT", href: "/about" },
+  { label: "OUR STORY", href: "/my-story" },
 ];
 
 export function Header() {
@@ -78,6 +79,12 @@ export function Header() {
                 WOMEN
               </Link>
               <Link
+                href="/six-yards"
+                className="hidden xl:inline whitespace-nowrap transition-colors hover:text-[var(--olive)]"
+              >
+                SIX YARDS
+              </Link>
+              <Link
                 href="/men"
                 className="hidden xl:inline whitespace-nowrap transition-colors hover:text-[var(--olive)]"
               >
@@ -112,10 +119,10 @@ export function Header() {
                 LOOKBOOK
               </Link>
               <Link
-                href="/about"
+                href="/my-story"
                 className="whitespace-nowrap transition-colors hover:text-[var(--olive)]"
               >
-                ABOUT
+                OUR STORY
               </Link>
             </div>
 

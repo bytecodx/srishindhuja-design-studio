@@ -49,6 +49,11 @@ export function Footer() {
               </Link>
             </li>
             <li>
+              <Link href="/six-yards" className="hover:text-[var(--olive)]">
+                Six Yards
+              </Link>
+            </li>
+            <li>
               <Link href="/men" className="hover:text-[var(--olive)]">
                 Men
               </Link>
@@ -73,8 +78,8 @@ export function Footer() {
           </h3>
           <ul className="space-y-2.5 text-sm text-[var(--text)]/85">
             <li>
-              <Link href="/about" className="hover:text-[var(--olive)]">
-                About Us
+              <Link href="/my-story" className="hover:text-[var(--olive)]">
+                Our Story
               </Link>
             </li>
             <li>
@@ -90,6 +95,11 @@ export function Footer() {
             <li>
               <Link href="/shipping" className="hover:text-[var(--olive)]">
                 Shipping &amp; Returns
+              </Link>
+            </li>
+            <li>
+              <Link href="/refund-policy" className="hover:text-[var(--olive)]">
+                Refund &amp; Cancellation Policy
               </Link>
             </li>
             <li>
