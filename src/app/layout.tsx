@@ -18,11 +18,30 @@ const inter = Inter({
   display: "swap",
 });
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+  process.env.URL?.trim() ||
+  "https://srishindhuja-design-studio.netlify.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title:
     "Srishindhuja Design Studio — Handcrafted Ethnic & Contemporary Wear",
   description:
     "Discover timeless handcrafted chudithars, silk fabrics, co-ord sets, and children's ethnic wear from Srishindhuja Design Studio. Shipping across India and internationally.",
+  openGraph: {
+    title: "Srishindhuja Design Studio — Handcrafted Ethnic & Contemporary Wear",
+    description:
+      "Handcrafted chudithars, silk sarees, co-ord sets, and children's ethnic wear from Erode, India.",
+    type: "website",
+    siteName: "Srishindhuja Design Studio",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Srishindhuja Design Studio",
+    description:
+      "Handcrafted chudithars, silk sarees, co-ord sets, and children's ethnic wear.",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
