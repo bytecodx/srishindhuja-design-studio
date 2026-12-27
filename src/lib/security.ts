@@ -38,70 +38,9 @@ export async function checkRateLimit(
   key: string,
   limit: number,
   windowMs: number,
-  options?: RateLimitOptions
+  _options?: RateLimitOptions
 ): Promise<{ allowed: boolean; retryAfterSec: number }> {
-  const failClosed = options?.failClosed ?? false;
-  const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, "");
-  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
-
-  if (redisUrl && redisToken) {
-    try {
-      const redisKey = `rl:${key}`;
-      const pipeRes = await fetch(`${redisUrl}/pipeline`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${redisToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify([
-          ["INCR", redisKey],
-          ["PTTL", redisKey],
-        ]),
-        cache: "no-store",
-      });
-
-      if (!pipeRes.ok) {
-        throw new Error(`Upstash HTTP ${pipeRes.status}`);
-      }
-
-      const results = (await pipeRes.json()) as Array<{
-        result?: number;
-        error?: string;
-      }>;
-      const count = Number(results?.[0]?.result ?? 0);
-      let pttl = Number(results?.[1]?.result ?? -1);
-
-      if (count === 1 || pttl < 0) {
-        await fetch(
-          `${redisUrl}/pexpire/${encodeURIComponent(redisKey)}/${windowMs}`,
-          {
-            method: "POST",
-            headers: { Authorization: `Bearer ${redisToken}` },
-            cache: "no-store",
-          }
-        );
-        pttl = windowMs;
-      }
-
-      if (count > limit) {
-        const retryAfterSec = Math.max(1, Math.ceil(pttl / 1000));
-        return { allowed: false, retryAfterSec };
-      }
-
-      return { allowed: true, retryAfterSec: 0 };
-    } catch (err) {
-      console.error("[rate-limit] Upstash Redis unreachable:", err);
-      if (failClosed) {
-        return { allowed: false, retryAfterSec: 60 };
-      }
-    }
-  } else if (process.env.NODE_ENV === "production" && failClosed) {
-    console.error(
-      "[rate-limit] Upstash Redis credentials missing in production; blocking auth/OTP request."
-    );
-    return { allowed: false, retryAfterSec: 60 };
-  }
-
+  void _options;
   const now = Date.now();
   const existing = buckets.get(key);
 

@@ -51,16 +51,6 @@ async function runAsyncChecks() {
     false
   );
 
-  // Unreachable Upstash Redis must block fail-closed auth/OTP requests
-  process.env.UPSTASH_REDIS_REST_URL = "http://127.0.0.1:1";
-  process.env.UPSTASH_REDIS_REST_TOKEN = "dummy";
-  const blocked = await checkRateLimit("auth:failclosed", 5, 60000, {
-    failClosed: true,
-  });
-  assert.strictEqual(blocked.allowed, false);
-  delete process.env.UPSTASH_REDIS_REST_URL;
-  delete process.env.UPSTASH_REDIS_REST_TOKEN;
-
   // Webhook route: 503 when secret missing, 401 on bad sig, 200 on valid sig
   const prevWh = process.env.RAZORPAY_WEBHOOK_SECRET;
   delete process.env.RAZORPAY_WEBHOOK_SECRET;
