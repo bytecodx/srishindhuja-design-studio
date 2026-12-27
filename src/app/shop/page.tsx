@@ -6,7 +6,7 @@ import { Footer } from "@/components/layout/Footer";
 import { ShopCatalogue } from "@/components/shop/ShopCatalogue";
 import { getDbCategories, getDbProducts } from "@/lib/products";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Collection | Srishindhuja Design Studio",

@@ -8,7 +8,7 @@ import { FadeIn, HoverZoom } from "@/components/motion/MotionPrimitives";
 import { formatINR } from "@/data/storefront";
 import { getDbProducts } from "@/lib/products";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Lookbook | Srishindhuja Design Studio",

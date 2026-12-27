@@ -10,7 +10,7 @@ import { FamilyReviews } from "@/components/home/FamilyReviews";
 import { Newsletter } from "@/components/home/Newsletter";
 import { getDbCategories, getDbProducts } from "@/lib/products";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const [categories, allProducts] = await Promise.all([

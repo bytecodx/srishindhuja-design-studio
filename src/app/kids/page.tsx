@@ -5,7 +5,7 @@ import { Footer } from "@/components/layout/Footer";
 import { KidsCollection } from "@/components/shop/KidsCollection";
 import { getDbProducts } from "@/lib/products";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Kids Collection (Boy & Girl) | Srishindhuja Design Studio",

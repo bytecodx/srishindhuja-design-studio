@@ -5,7 +5,7 @@ import { Footer } from "@/components/layout/Footer";
 import { WishlistClient } from "@/components/account/WishlistClient";
 import { getDbProducts } from "@/lib/products";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Wishlist | Srishindhuja Design Studio",
