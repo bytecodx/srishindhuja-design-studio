@@ -15,7 +15,7 @@ export function BrandIntro() {
           </h2>
           <p className="max-w-lg text-sm leading-relaxed text-[var(--text-muted)] sm:text-base">
             Srishindhuja Design Studio creates breathable cottons, silk blends,
-            and handcrafted chudithars designed to move effortlessly from family
+            and handcrafted silhouettes designed to move effortlessly from family
             celebrations to everyday living.
           </p>
           <div className="pt-1">

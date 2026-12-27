@@ -167,7 +167,7 @@ export function ShopCatalogue({
             </h1>
             <p className="mt-1.5 max-w-xl text-sm text-[var(--text-muted)]">
               {pageDescription ??
-                "Handcrafted chudithars, silk blends, co-ord sets, and muslin essentials tailored for comfort and longevity."}
+                "Handcrafted ethnic wear, silk blends, co-ord sets, and muslin essentials tailored for comfort and longevity."}
             </p>
           </div>
           <p className="text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">

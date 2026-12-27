@@ -28,11 +28,11 @@ export const metadata: Metadata = {
   title:
     "Srishindhuja Design Studio — Handcrafted Ethnic & Contemporary Wear",
   description:
-    "Discover timeless handcrafted chudithars, silk fabrics, co-ord sets, and children's ethnic wear from Srishindhuja Design Studio. Shipping across India and internationally.",
+    "Discover timeless handcrafted ethnic wear, silk fabrics, co-ord sets, and children's wear from Srishindhuja Design Studio. Shipping across India and internationally.",
   openGraph: {
     title: "Srishindhuja Design Studio — Handcrafted Ethnic & Contemporary Wear",
     description:
-      "Handcrafted chudithars, silk sarees, co-ord sets, and children's ethnic wear from Erode, India.",
+      "Handcrafted ethnic wear, silk sarees, co-ord sets, and children's wear from Erode, India.",
     type: "website",
     siteName: "Srishindhuja Design Studio",
   },
@@ -40,7 +40,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Srishindhuja Design Studio",
     description:
-      "Handcrafted chudithars, silk sarees, co-ord sets, and children's ethnic wear.",
+      "Handcrafted ethnic wear, silk sarees, co-ord sets, and children's wear.",
   },
 };
 

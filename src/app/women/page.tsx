@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Women's & Girls' Collection | Srishindhuja Design Studio",
   description:
-    "Handcrafted chudithars, dresses, and festive silhouettes crafted in breathable cottons and silk blends.",
+    "Handcrafted ethnic wear, dresses, and festive silhouettes crafted in breathable cottons and silk blends.",
 };
 
 export default async function WomenPage() {
@@ -28,7 +28,7 @@ export default async function WomenPage() {
             products={products}
             categories={categories}
             pageTitle="Women & Girls"
-            pageDescription="Handcrafted chudithars, hakoba dresses, and festive sets designed with timeless elegance."
+            pageDescription="Handcrafted ethnic wear, hakoba dresses, and festive sets designed with timeless elegance."
             fixedCategorySlug="girls-wear"
           />
         </Suspense>

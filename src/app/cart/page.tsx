@@ -64,7 +64,7 @@ export default function CartPage() {
               Your bag is empty
             </h2>
             <p className="mt-2 text-sm text-[var(--text)]/70">
-              Explore our handcrafted chudithars, kids wear, and muslin
+              Explore our handcrafted ethnic wear, kids wear, and muslin
               essentials.
             </p>
             <div className="mt-6">

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Collection | Srishindhuja Design Studio",
   description:
-    "Browse handcrafted chudithars, kids ethnic wear, muslin essentials, and silk fabrics at Srishindhuja Design Studio.",
+    "Browse handcrafted ethnic wear, kids wear, muslin essentials, and silk fabrics at Srishindhuja Design Studio.",
 };
 
 export default async function ShopPage() {
