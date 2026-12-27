@@ -226,7 +226,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (active) setAuthLoading(false);
       });
 
-    fetch("/api/reviews", { cache: "no-store" })
+    fetch("/api/reviews")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (

@@ -18,7 +18,11 @@ function getTokenSecret(): string {
 }
 
 export function getClientIp(req: Request): string {
-  // Prioritize Netlify's trusted peer connection IP header (cannot be spoofed by visitors)
+  // Prioritize Cloudflare and Netlify trusted peer connection IP headers
+  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) {
+    return cfIp;
+  }
   const netlifyIp = req.headers.get("x-nf-client-connection-ip")?.trim();
   if (netlifyIp) {
     return netlifyIp;
