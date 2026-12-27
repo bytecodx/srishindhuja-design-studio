@@ -1,37 +1,23 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
-import { ShopCatalogue } from "@/components/shop/ShopCatalogue";
-import { getDbCategories, getDbProducts } from "@/lib/products";
-
-export const dynamic = "force-dynamic";
+import { CollectionComingSoon } from "@/components/shop/CollectionComingSoon";
 
 export const metadata: Metadata = {
-  title: "Women's & Girls' Collection | Srishindhuja Design Studio",
+  title: "Women's Collection — Coming Soon | Srishindhuja Design Studio",
   description:
-    "Handcrafted ethnic wear, dresses, and festive silhouettes crafted in breathable cottons and silk blends.",
+    "Our handcrafted Women's Collection is coming soon at Srishindhuja Design Studio.",
 };
 
-export default async function WomenPage() {
-  const [products, categories] = await Promise.all([
-    getDbProducts(),
-    getDbCategories(),
-  ]);
-
+export default function WomenPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--text)]">
       <Header />
       <main className="flex-1">
-        <Suspense>
-          <ShopCatalogue
-            products={products}
-            categories={categories}
-            pageTitle="Women & Girls"
-            pageDescription="Handcrafted ethnic wear, hakoba dresses, and festive sets designed with timeless elegance."
-            fixedCategorySlug="girls-wear"
-          />
-        </Suspense>
+        <CollectionComingSoon
+          title="Women's Collection"
+          description="Our upcoming women's line of handcrafted ethnic wear, breathable cottons, and festive ensembles is currently being curated in our Erode studio. Launching soon."
+        />
       </main>
       <Footer />
     </div>
