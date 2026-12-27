@@ -18,7 +18,12 @@ function createPrismaClient(): PrismaClient {
       : (["error"] as const);
 
   if (connectionString) {
-    const adapter = new PrismaPg({ connectionString });
+    const adapter = new PrismaPg({
+      connectionString,
+      ...(process.env.NODE_ENV === "production"
+        ? { max: 1, idleTimeoutMillis: 10, connectionTimeoutMillis: 10000 }
+        : {}),
+    });
     return new PrismaClient({ adapter, log: [...log] });
   }
 
