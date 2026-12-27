@@ -77,6 +77,8 @@ export function AdminDashboard({
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [orderQuery, setOrderQuery] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("ALL");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<AdminProduct | null>(null);
   const [saving, setSaving] = useState(false);
@@ -285,6 +287,20 @@ export function AdminDashboard({
     }
   }
 
+  async function handleToggleProductActive(product: AdminProduct) {
+    const res = await fetch(`/api/admin/products/${product.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: !product.isActive }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setProducts((prev) =>
+        prev.map((p) => (p.id === product.id ? data.product : p))
+      );
+    }
+  }
+
   async function handleUpdateOrder(
     orderId: string,
     patch: { orderStatus?: string; trackingNumber?: string }
@@ -313,6 +329,29 @@ export function AdminDashboard({
     if (!q) return true;
     return `${p.name} ${p.category} ${p.subcategory}`.toLowerCase().includes(q);
   });
+
+  const filteredOrders = orders.filter((o) => {
+    if (orderStatusFilter !== "ALL" && o.orderStatus !== orderStatusFilter) {
+      return false;
+    }
+    const q = orderQuery.trim().toLowerCase();
+    if (!q) return true;
+    return `${o.orderNumber} ${o.customerName} ${o.customerEmail} ${o.trackingNumber}`
+      .toLowerCase()
+      .includes(q);
+  });
+
+  const paidRevenue = orders
+    .filter((o) => o.paymentStatus === "PAID")
+    .reduce((sum, o) => sum + o.total, 0);
+  const pendingOrdersCount = orders.filter(
+    (o) => o.orderStatus === "PLACED" || o.orderStatus === "CONFIRMED"
+  ).length;
+  const lowStockCount = products.filter(
+    (p) =>
+      p.isActive &&
+      p.stockMap.reduce((sum, s) => sum + s.quantity, 0) <= 5
+  ).length;
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10 space-y-8">
@@ -346,6 +385,45 @@ export function AdminDashboard({
           </Button>
         </div>
       </FadeIn>
+
+      {/* Summary KPIs */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="border border-[var(--border)] bg-[var(--white)] p-4">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)]">
+            Paid Revenue
+          </p>
+          <p className="mt-1 font-serif text-2xl text-[var(--text)]">
+            {formatINR(paidRevenue)}
+          </p>
+        </div>
+        <div className="border border-[var(--border)] bg-[var(--white)] p-4">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)]">
+            Orders
+          </p>
+          <p className="mt-1 font-serif text-2xl text-[var(--text)]">
+            {orders.length}{" "}
+            <span className="text-xs font-sans text-[var(--olive)]">
+              ({pendingOrdersCount} active)
+            </span>
+          </p>
+        </div>
+        <div className="border border-[var(--border)] bg-[var(--white)] p-4">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)]">
+            Low Stock (≤5)
+          </p>
+          <p className="mt-1 font-serif text-2xl text-[var(--text)]">
+            {lowStockCount}
+          </p>
+        </div>
+        <div className="border border-[var(--border)] bg-[var(--white)] p-4">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)]">
+            Registered Users
+          </p>
+          <p className="mt-1 font-serif text-2xl text-[var(--text)]">
+            {users.length}
+          </p>
+        </div>
+      </div>
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-[var(--border)] pb-4">
@@ -404,6 +482,34 @@ export function AdminDashboard({
             />
           </div>
 
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative max-w-md flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+              <input
+                type="search"
+                value={orderQuery}
+                onChange={(e) => setOrderQuery(e.target.value)}
+                placeholder="Search by order #, customer, email, or tracking..."
+                className="h-10 w-full border border-[var(--border)] bg-[var(--white)] pl-10 pr-4 text-sm focus:border-[var(--olive)] focus:outline-none"
+              />
+            </div>
+            <select
+              value={orderStatusFilter}
+              onChange={(e) => setOrderStatusFilter(e.target.value)}
+              aria-label="Filter orders by status"
+              className="h-10 border border-[var(--border)] bg-[var(--white)] px-3 text-xs uppercase tracking-wider focus:border-[var(--olive)] focus:outline-none"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="PLACED">PLACED</option>
+              <option value="CONFIRMED">CONFIRMED</option>
+              <option value="PACKED">PACKED</option>
+              <option value="SHIPPED">SHIPPED</option>
+              <option value="DELIVERED">DELIVERED</option>
+              <option value="CANCELLED">CANCELLED</option>
+              <option value="MANUAL_REFUND_REQUIRED">MANUAL_REFUND_REQUIRED</option>
+              <option value="REFUNDED">REFUNDED</option>
+            </select>
+          </div>
           <div className="overflow-x-auto border border-[var(--border)] bg-[var(--white)]">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-[var(--border)] bg-[var(--bg)] text-xs uppercase tracking-wider text-[var(--text-muted)]">
@@ -491,7 +597,19 @@ export function AdminDashboard({
                           )}
                         </td>
                         <td className="px-4 py-3 text-[var(--olive)]">
-                          {totalStock} units
+                          <div>{totalStock} units</div>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleProductActive(product)}
+                            className={cn(
+                              "mt-1 inline-block px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider",
+                              product.isActive
+                                ? "bg-[var(--olive)]/12 text-[var(--olive)]"
+                                : "bg-stone-200 text-stone-700"
+                            )}
+                          >
+                            {product.isActive ? "Active" : "Hidden"}
+                          </button>
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="inline-flex items-center gap-1">
@@ -539,6 +657,34 @@ export function AdminDashboard({
               to <code>REFUNDED</code>.
             </div>
           )}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative max-w-md flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+              <input
+                type="search"
+                value={orderQuery}
+                onChange={(e) => setOrderQuery(e.target.value)}
+                placeholder="Search by order #, customer, email, or tracking..."
+                className="h-10 w-full border border-[var(--border)] bg-[var(--white)] pl-10 pr-4 text-sm focus:border-[var(--olive)] focus:outline-none"
+              />
+            </div>
+            <select
+              value={orderStatusFilter}
+              onChange={(e) => setOrderStatusFilter(e.target.value)}
+              aria-label="Filter orders by status"
+              className="h-10 border border-[var(--border)] bg-[var(--white)] px-3 text-xs uppercase tracking-wider focus:border-[var(--olive)] focus:outline-none"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="PLACED">PLACED</option>
+              <option value="CONFIRMED">CONFIRMED</option>
+              <option value="PACKED">PACKED</option>
+              <option value="SHIPPED">SHIPPED</option>
+              <option value="DELIVERED">DELIVERED</option>
+              <option value="CANCELLED">CANCELLED</option>
+              <option value="MANUAL_REFUND_REQUIRED">MANUAL_REFUND_REQUIRED</option>
+              <option value="REFUNDED">REFUNDED</option>
+            </select>
+          </div>
           <div className="overflow-x-auto border border-[var(--border)] bg-[var(--white)]">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-[var(--border)] bg-[var(--bg)] text-xs uppercase tracking-wider text-[var(--text-muted)]">
@@ -551,17 +697,17 @@ export function AdminDashboard({
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">
-              {orders.length === 0 ? (
+              {filteredOrders.length === 0 ? (
                 <tr>
                   <td
                     colSpan={5}
                     className="px-4 py-8 text-center text-[var(--text-muted)]"
                   >
-                    No orders placed yet.
+                    No matching orders found.
                   </td>
                 </tr>
               ) : (
-                orders.map((order) => (
+                filteredOrders.map((order) => (
                   <tr key={order.id} className="hover:bg-[var(--bg)]/50">
                     <td className="px-4 py-3">
                       <p className="font-medium text-[var(--olive)]">
