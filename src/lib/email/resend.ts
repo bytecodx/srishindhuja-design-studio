@@ -95,12 +95,18 @@ export function buildInvoiceHtml(order: InvoiceEmailPayload): string {
   </div>`;
 }
 
-export async function sendCustomerInvoiceEmail(
-  order: InvoiceEmailPayload
-): Promise<{ sent: boolean; reason?: string }> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
+function cleanEnv(raw?: string): string {
+  return (raw ?? "").trim().replace(/^["']|["',]+$/g, "");
+}
+
+async function sendViaResend(params: {
+  to: string;
+  subject: string;
+  html: string;
+}): Promise<{ sent: boolean; reason?: string }> {
+  const apiKey = cleanEnv(process.env.RESEND_API_KEY);
   const from =
-    process.env.EMAIL_FROM?.trim() ||
+    cleanEnv(process.env.EMAIL_FROM) ||
     "Srishindhuja Design Studio <orders@srishindhujadesignstudio.com>";
 
   if (!apiKey) {
@@ -116,19 +122,32 @@ export async function sendCustomerInvoiceEmail(
       },
       body: JSON.stringify({
         from,
-        to: [order.customerEmail],
-        subject: `Invoice for Order ${order.orderNumber} — Srishindhuja Design Studio`,
-        html: buildInvoiceHtml(order),
+        to: [params.to],
+        subject: params.subject,
+        html: params.html,
       }),
     });
 
     if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      console.error(`[resend] HTTP ${res.status}:`, errText.slice(0, 300));
       return { sent: false, reason: `Resend HTTP ${res.status}` };
     }
     return { sent: true };
-  } catch {
+  } catch (err) {
+    console.error("[resend] Network error:", err);
     return { sent: false, reason: "Email network error" };
   }
+}
+
+export async function sendCustomerInvoiceEmail(
+  order: InvoiceEmailPayload
+): Promise<{ sent: boolean; reason?: string }> {
+  return sendViaResend({
+    to: order.customerEmail,
+    subject: `Invoice for Order ${order.orderNumber} — Srishindhuja Design Studio`,
+    html: buildInvoiceHtml(order),
+  });
 }
 
 export async function sendRegistrationOtpEmail(params: {
@@ -136,27 +155,10 @@ export async function sendRegistrationOtpEmail(params: {
   name: string;
   otp: string;
 }): Promise<{ sent: boolean; reason?: string }> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from =
-    process.env.EMAIL_FROM?.trim() ||
-    "Srishindhuja Design Studio <orders@srishindhujadesignstudio.com>";
-
-  if (!apiKey) {
-    return { sent: false, reason: "RESEND_API_KEY not configured" };
-  }
-
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from,
-        to: [params.email],
-        subject: `${params.otp} is your Srishindhuja Design Studio verification code`,
-        html: `
+  return sendViaResend({
+    to: params.email,
+    subject: `${params.otp} is your Srishindhuja Design Studio verification code`,
+    html: `
           <div style="font-family:Inter,Helvetica,Arial,sans-serif;background:#EBF7D6;padding:28px 16px;color:#252820;">
             <div style="max-width:480px;margin:0 auto;background:#FFFFFF;border:1px solid #DCE5D0;padding:28px;">
               <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#5A6B4D;">Srishindhuja Design Studio</p>
@@ -169,16 +171,7 @@ export async function sendRegistrationOtpEmail(params: {
             </div>
           </div>
         `,
-      }),
-    });
-
-    if (!res.ok) {
-      return { sent: false, reason: `Resend HTTP ${res.status}` };
-    }
-    return { sent: true };
-  } catch {
-    return { sent: false, reason: "Email network error" };
-  }
+  });
 }
 
 export async function sendPasswordResetEmail(params: {
@@ -186,27 +179,10 @@ export async function sendPasswordResetEmail(params: {
   name: string;
   code: string;
 }): Promise<{ sent: boolean; reason?: string }> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from =
-    process.env.EMAIL_FROM?.trim() ||
-    "Srishindhuja Design Studio <orders@srishindhujadesignstudio.com>";
-
-  if (!apiKey) {
-    return { sent: false, reason: "RESEND_API_KEY not configured" };
-  }
-
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from,
-        to: [params.email],
-        subject: "Password Reset Code — Srishindhuja Design Studio",
-        html: `
+  return sendViaResend({
+    to: params.email,
+    subject: "Password Reset Code — Srishindhuja Design Studio",
+    html: `
           <div style="font-family:Inter,Helvetica,Arial,sans-serif;background:#EBF7D6;padding:28px 16px;color:#252820;">
             <div style="max-width:480px;margin:0 auto;background:#FFFFFF;border:1px solid #DCE5D0;padding:28px;">
               <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#5A6B4D;">Srishindhuja Design Studio</p>
@@ -219,14 +195,5 @@ export async function sendPasswordResetEmail(params: {
             </div>
           </div>
         `,
-      }),
-    });
-
-    if (!res.ok) {
-      return { sent: false, reason: `Resend HTTP ${res.status}` };
-    }
-    return { sent: true };
-  } catch {
-    return { sent: false, reason: "Email network error" };
-  }
+  });
 }
