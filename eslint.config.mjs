@@ -11,6 +11,7 @@ const eslintConfig = defineConfig([
     ".next/**",
     ".next-e2e/**",
     ".next-stage3/**",
+    ".open-next/**",
     ".agents/**",
     ".claude/**",
     ".cursor/**",
