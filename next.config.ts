@@ -30,6 +30,12 @@ const cspHeader = [
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
+  serverExternalPackages: [
+    "@prisma/client",
+    ".prisma/client",
+    "@prisma/adapter-pg",
+    "pg",
+  ],
   images: {
     formats: ["image/avif", "image/webp"],
     minimumCacheTTL: 2592000,

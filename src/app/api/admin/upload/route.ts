@@ -1,6 +1,5 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
-import sharp from "sharp";
 import { getCurrentUser } from "@/lib/auth";
 import {
   checkRateLimit,
@@ -11,18 +10,31 @@ import {
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB
 
-function hasValidImageMagicBytes(buf: Buffer): boolean {
-  if (buf.length < 12) return false;
+function detectImageMeta(
+  buf: Buffer
+): { ext: string; contentType: string } | null {
+  if (buf.length < 12) return null;
   // JPEG: FF D8 FF
-  const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { ext: "jpg", contentType: "image/jpeg" };
+  }
   // PNG: 89 50 4E 47
-  const isPng =
-    buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  if (
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47
+  ) {
+    return { ext: "png", contentType: "image/png" };
+  }
   // WebP: RIFF....WEBP
-  const isWebp =
+  if (
     buf.subarray(0, 4).toString("ascii") === "RIFF" &&
-    buf.subarray(8, 12).toString("ascii") === "WEBP";
-  return isJpeg || isPng || isWebp;
+    buf.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return { ext: "webp", contentType: "image/webp" };
+  }
+  return null;
 }
 
 export async function POST(req: Request) {
@@ -78,21 +90,15 @@ export async function POST(req: Request) {
     }
 
     const rawBuffer = Buffer.from(await file.arrayBuffer());
-    if (!hasValidImageMagicBytes(rawBuffer)) {
+    const meta = detectImageMeta(rawBuffer);
+    if (!meta) {
       return NextResponse.json(
         { error: "Unsupported file. Please upload a JPG, PNG, or WebP image." },
         { status: 400 }
       );
     }
 
-    // Re-encode with sharp to strip EXIF metadata and target ~300 KB per photo
-    const processedBuffer = await sharp(rawBuffer)
-      .rotate()
-      .resize(1000, 1333, { fit: "inside", withoutEnlargement: true })
-      .jpeg({ quality: 80, progressive: true, mozjpeg: true })
-      .toBuffer();
-
-    const objectPath = `products/${randomUUID()}.jpg`;
+    const objectPath = `products/${randomUUID()}.${meta.ext}`;
     const uploadRes = await fetch(
       `${supabaseUrl}/storage/v1/object/${bucket}/${objectPath}`,
       {
@@ -100,10 +106,10 @@ export async function POST(req: Request) {
         headers: {
           Authorization: `Bearer ${serviceRoleKey}`,
           apikey: serviceRoleKey,
-          "Content-Type": "image/jpeg",
+          "Content-Type": meta.contentType,
           "x-upsert": "false",
         },
-        body: new Uint8Array(processedBuffer),
+        body: new Uint8Array(rawBuffer),
       }
     );
 

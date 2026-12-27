@@ -38,9 +38,11 @@ yarn-error.log*
 # local sqlite database
 /prisma/*.db*
 
-# vercel / netlify
+# vercel / netlify / cloudflare
 .vercel
 .netlify
+.open-next
+.dev.vars
 
 # database backups (must never be committed)
 *.dump

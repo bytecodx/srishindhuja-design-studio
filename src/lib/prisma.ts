@@ -1,3 +1,4 @@
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 
 const globalForPrisma = globalThis as unknown as {
@@ -6,17 +7,25 @@ const globalForPrisma = globalThis as unknown as {
 
 function cleanEnvUrl(raw?: string): string | undefined {
   if (!raw) return undefined;
-  return raw.trim().replace(/^["']|["']$/g, "");
+  return raw.trim().replace(/^["']|["',]+$/g, "");
 }
 
-const datasourceUrl = cleanEnvUrl(process.env.DATABASE_URL);
+function createPrismaClient(): PrismaClient {
+  const connectionString = cleanEnvUrl(process.env.DATABASE_URL);
+  const log =
+    process.env.NODE_ENV === "development"
+      ? (["error", "warn"] as const)
+      : (["error"] as const);
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    ...(datasourceUrl ? { datasourceUrl } : {}),
-    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
-  });
+  if (connectionString) {
+    const adapter = new PrismaPg({ connectionString });
+    return new PrismaClient({ adapter, log: [...log] });
+  }
+
+  return new PrismaClient({ log: [...log] });
+}
+
+export const prisma = globalForPrisma.prisma ?? createPrismaClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
