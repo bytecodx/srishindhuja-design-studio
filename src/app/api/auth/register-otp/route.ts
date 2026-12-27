@@ -72,10 +72,13 @@ export async function POST(req: Request) {
 
     const res = await sendRegistrationOtpEmail({ email, name, otp });
     if (!res.sent) {
+      if (process.env.NODE_ENV !== "production") {
+        console.info(`[dev-only] Registration OTP for ${email}: ${otp}`);
+      }
       return NextResponse.json(
         {
           error:
-            "Unable to send verification email right now. Please try again later.",
+            "Unable to send verification email right now. Please verify your domain on resend.com/domains or try again later.",
         },
         { status: 503 }
       );

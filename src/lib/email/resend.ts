@@ -113,20 +113,30 @@ async function sendViaResend(params: {
     return { sent: false, reason: "RESEND_API_KEY not configured" };
   }
 
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
+  const postEmail = async (sender: string) =>
+    fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from,
+        from: sender,
         to: [params.to],
         subject: params.subject,
         html: params.html,
       }),
     });
+
+  try {
+    let res = await postEmail(from);
+
+    // If custom domain is not yet verified on Resend (403), retry with Resend's sandbox sender
+    if (res.status === 403 && !from.toLowerCase().includes("onboarding@resend.dev")) {
+      const firstErr = await res.text().catch(() => "");
+      console.warn("[resend] Custom sender 403, retrying with onboarding@resend.dev:", firstErr.slice(0, 200));
+      res = await postEmail("Srishindhuja Design Studio <onboarding@resend.dev>");
+    }
 
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
