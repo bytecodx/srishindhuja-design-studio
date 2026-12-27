@@ -25,6 +25,11 @@ const siteUrl =
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
+  icons: {
+    icon: "/icon.png",
+    shortcut: "/favicon.ico",
+    apple: "/apple-icon.png",
+  },
   title:
     "Srishindhuja Design Studio — Handcrafted Ethnic & Contemporary Wear",
   description:
