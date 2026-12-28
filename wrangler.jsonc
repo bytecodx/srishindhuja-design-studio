@@ -7,5 +7,15 @@
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
-  }
+  },
+  "routes": [
+    {
+      "pattern": "srishindhujadesignstudio.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.srishindhujadesignstudio.com",
+      "custom_domain": true
+    }
+  ]
 }
