@@ -68,7 +68,8 @@ export async function POST(req: Request) {
         role: user.role,
       },
     });
-  } catch {
+  } catch (err) {
+    console.error("Login error:", err);
     return NextResponse.json(
       { error: "Unable to sign in" },
       { status: 500 }

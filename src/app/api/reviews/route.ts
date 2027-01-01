@@ -10,33 +10,41 @@ import {
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
-  const rows = await prisma.review.findMany({
-    orderBy: { createdAt: "desc" },
-  });
+  try {
+    const rows = await prisma.review.findMany({
+      orderBy: { createdAt: "desc" },
+    });
 
-  const reviews = rows.map((r) => ({
-    id: r.id,
-    initial: r.initial,
-    author: r.author,
-    quote: r.quote,
-    rating: r.rating,
-    createdAt: r.userId
-      ? r.createdAt.toLocaleDateString("en-IN", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        })
-      : "Verified Family",
-  }));
+    const reviews = rows.map((r) => ({
+      id: r.id,
+      initial: r.initial,
+      author: r.author,
+      quote: r.quote,
+      rating: r.rating,
+      createdAt: r.userId
+        ? r.createdAt.toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          })
+        : "Verified Family",
+    }));
 
-  return NextResponse.json(
-    { reviews },
-    {
-      headers: {
-        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
-      },
-    }
-  );
+    return NextResponse.json(
+      { reviews },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+        },
+      }
+    );
+  } catch (err) {
+    console.error("Failed to fetch reviews:", err);
+    return NextResponse.json(
+      { error: "Unable to load reviews" },
+      { status: 500 }
+    );
+  }
 }
 
 const createReviewSchema = z.object({
